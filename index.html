@@ -3,255 +3,376 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#1f2430" />
-  <title>Pokédex Viewer</title>
+  <meta name="color-scheme" content="light dark" />
+  <title>Pokédex</title>
   <style>
+    /* Graphite ramp; colour comes from the Pokémon's main type (--h, --c). */
     :root {
-      --bg: #f4f5f7;
-      --card: #ffffff;
-      --text: #1f2430;
-      --muted: #6b7280;
-      --line: #e5e7eb;
-      --accent: #e3350d;
-      --radius: 16px;
+      color-scheme: light dark;
+      --h: 140; --c: 0.15;
+      --page: #f6f6f8;
+      --raised: #ececee;
+      --text: #1a1a1c;
+      --text-2: #525255;
+      --muted: #69696b;
+      --line: rgb(26 26 28 / 0.08);
+      --accent: oklch(0.56 var(--c) var(--h));
+      --field: oklch(0.94 calc(var(--c) * 0.35) var(--h));
+      --field-edge: oklch(0.975 calc(var(--c) * 0.12) var(--h));
+      --shadow: oklch(0.55 calc(var(--c) * 0.5) var(--h) / 0.22);
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #12151c;
-        --card: #1c2029;
-        --text: #eef0f4;
-        --muted: #9aa3b2;
-        --line: #2b303b;
+        --page: #141415;
+        --raised: #232324;
+        --text: #ebebee;
+        --text-2: #a4a4a7;
+        --muted: #8d8d90;
+        --line: rgb(235 235 238 / 0.08);
+        --accent: oklch(0.72 var(--c) var(--h));
+        --field: oklch(0.29 calc(var(--c) * 0.45) var(--h));
+        --field-edge: oklch(0.2 calc(var(--c) * 0.15) var(--h));
+        --shadow: oklch(0.1 0.02 var(--h) / 0.5);
       }
     }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      font-size: 15px;
+      line-height: 1.45;
+      background: var(--page);
       color: var(--text);
-      line-height: 1.4;
       -webkit-text-size-adjust: 100%;
+      font-variant-numeric: tabular-nums;
     }
-    main {
-      max-width: 560px;
-      margin: 0 auto;
-      padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
-    }
+    button { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-    /* Search bar */
-    form {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      display: flex;
-      gap: 8px;
-      padding: 12px 0;
-      background: var(--bg);
+    /* Top bar */
+    .bar {
+      position: sticky; top: 0; z-index: 5;
+      padding: 12px 16px;
+      background: color-mix(in oklab, var(--page) 88%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
     }
-    form input {
-      flex: 1;
-      min-width: 0;
-      font: inherit;
-      font-size: 16px; /* prevents iOS zoom on focus */
-      padding: 12px 14px;
+    .bar-inner { max-width: 1040px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
+    .search { position: relative; flex: 1; min-width: 0; }
+    .search input {
+      width: 100%;
+      font: inherit; font-size: 16px; /* no iOS zoom */
+      height: 44px;
+      padding: 0 48px 0 14px;
       border: 1px solid var(--line);
-      border-radius: 12px;
-      background: var(--card);
+      border-radius: 10px;
+      background: var(--raised);
       color: var(--text);
     }
-    form button, .nav button {
-      font: inherit;
-      font-weight: 600;
-      min-height: 44px;
-      padding: 0 16px;
-      border: 0;
-      border-radius: 12px;
-      background: var(--accent);
-      color: #fff;
+    .search input::placeholder { color: var(--muted); }
+    .search button {
+      position: absolute; right: 4px; top: 4px;
+      width: 36px; height: 36px;
+      display: grid; place-items: center;
+      border: 0; border-radius: 7px;
+      background: transparent; color: var(--text-2);
       cursor: pointer;
     }
-    .nav { display: flex; gap: 8px; margin-bottom: 12px; }
-    .nav button { flex: 1; background: var(--card); color: var(--text); border: 1px solid var(--line); }
-    .nav button:disabled { opacity: .4; }
 
-    .card {
-      background: var(--card);
-      border-radius: var(--radius);
-      padding: 16px;
-      margin-bottom: 12px;
-      border: 1px solid var(--line);
-    }
-    .hero { text-align: center; }
-    .hero img {
-      width: 100%;
-      max-width: 260px;
-      aspect-ratio: 1;
-      object-fit: contain;
-    }
-    .num { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
-    h1 { margin: 4px 0 8px; font-size: 1.75rem; text-transform: capitalize; }
-    h2 { margin: 0 0 12px; font-size: 1rem; }
+    /* Entry */
+    main { max-width: 1072px; margin: 0 auto; padding: 0 16px calc(48px + env(safe-area-inset-bottom)); }
+    .entry { transition: opacity 150ms ease; }
+    .entry[aria-busy="true"] { opacity: 0.45; }
 
-    .types { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-    .type {
-      padding: 4px 12px;
-      border-radius: 999px;
-      color: #fff;
-      font-size: .85rem;
-      font-weight: 600;
+    .plate {
+      position: relative;
+      margin: 0 -16px;
+      padding: 24px 16px 28px;
+      background: radial-gradient(120% 90% at 50% 38%, var(--field) 0%, var(--field) 45%, var(--field-edge) 100%);
+      text-align: center;
+    }
+    .art { position: relative; width: min(72vw, 320px); aspect-ratio: 1; margin: 0 auto; }
+    .art::after { /* ground shadow under the specimen */
+      content: ""; position: absolute; left: 22%; right: 22%; bottom: 3%; height: 7%;
+      border-radius: 50%; background: var(--shadow); filter: blur(6px); z-index: 0;
+    }
+    .art img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain; }
+
+    .title { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; }
+    h1 {
+      margin: 0;
+      font-size: clamp(36px, 10vw, 56px);
+      line-height: 1.05;
+      font-weight: 500;
+      letter-spacing: -0.022em;
       text-transform: capitalize;
+      text-wrap: balance;
+    }
+    .num { color: var(--text-2); font-size: 15px; margin-top: 4px; }
+    .cry {
+      flex: none;
+      width: 40px; height: 40px; border-radius: 50%;
+      display: grid; place-items: center;
+      border: 1px solid var(--line);
+      background: color-mix(in oklab, var(--page) 70%, transparent);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .cry[aria-pressed="true"] { color: var(--accent); }
+
+    /* Type dots: the signature */
+    .types { display: flex; gap: 16px; justify-content: center; margin-top: 12px; }
+    .type { display: inline-flex; align-items: center; gap: 6px; text-transform: capitalize; color: var(--text-2); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+
+    .data { padding-top: 32px; }
+    section + section { margin-top: 40px; }
+    h2 { margin: 0 0 12px; font-size: 13px; font-weight: 500; color: var(--muted); }
+
+    .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .facts b { display: block; font-size: 24px; font-weight: 500; line-height: 1.2; }
+    .facts span { color: var(--muted); font-size: 13px; }
+
+    /* Base stats: the main data view */
+    .total { display: flex; align-items: baseline; gap: 8px; margin-bottom: 16px; }
+    .total b { font-size: 48px; font-weight: 500; line-height: 1; letter-spacing: -0.022em; }
+    .total span { color: var(--text-2); }
+    .stat { display: grid; grid-template-columns: 64px 32px 1fr; align-items: center; gap: 12px; height: 28px; }
+    .stat .label { color: var(--text-2); font-size: 14px; }
+    .stat .val { text-align: right; font-weight: 500; }
+    .track { position: relative; height: 8px; border-radius: 4px; background: var(--raised); overflow: hidden; }
+    .track i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--accent); }
+    .scale { display: grid; grid-template-columns: 64px 32px 1fr; gap: 12px; margin-top: 4px; font-size: 12px; color: var(--muted); }
+    .scale span:last-child { display: flex; justify-content: space-between; }
+
+    .abilities { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .abilities li { text-transform: capitalize; }
+    .abilities small { color: var(--muted); font-size: 13px; text-transform: none; margin-left: 4px; }
+
+    .sprites { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 -8px; }
+    .sprites figure { margin: 0; text-align: center; }
+    .sprites img { display: block; width: 80px; height: 80px; image-rendering: pixelated; }
+    .sprites figcaption { font-size: 12px; color: var(--muted); }
+
+    details summary {
+      list-style: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 44px; font-weight: 500;
+    }
+    details summary::-webkit-details-marker { display: none; }
+    details summary::after { content: "Show"; color: var(--accent); font-weight: 400; }
+    details[open] summary::after { content: "Hide"; }
+    .moves { columns: 2 140px; column-gap: 16px; margin: 4px 0 0; padding: 0; list-style: none; }
+    .moves li { text-transform: capitalize; padding: 2px 0; color: var(--text-2); break-inside: avoid; }
+
+    /* Prev / next */
+    .pager { display: flex; justify-content: space-between; gap: 8px; margin-top: 48px; }
+    .pager button {
+      min-height: 44px; padding: 0 16px;
+      border: 1px solid var(--line); border-radius: 10px;
+      background: var(--raised);
+      cursor: pointer; text-transform: capitalize;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .pager button span { color: var(--muted); }
+    .pager button:disabled { visibility: hidden; }
+    .pager button:active { transform: scale(0.97); transition: transform 150ms cubic-bezier(0.32, 0.72, 0, 1); }
+    @media (hover: hover) and (pointer: fine) {
+      .pager button, .cry, .search button { transition: background-color 150ms ease; }
+      .pager button:hover, .search button:hover { background: color-mix(in oklab, var(--raised) 80%, var(--text) 8%); }
+      .cry:hover { background: var(--page); }
     }
 
-    .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
-    .facts div { padding: 8px 4px; }
-    .facts b { display: block; font-size: 1.1rem; }
-    .facts span { color: var(--muted); font-size: .8rem; }
+    /* Empty / error */
+    .message { padding: 96px 16px; text-align: center; color: var(--text-2); }
+    .message b { display: block; color: var(--text); font-size: 20px; font-weight: 500; margin-bottom: 4px; }
 
-    .stat { display: grid; grid-template-columns: 5.5rem 2.5rem 1fr; align-items: center; gap: 8px; margin: 8px 0; font-size: .9rem; }
-    .stat .label { color: var(--muted); }
-    .stat .val { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-    .bar { height: 8px; background: var(--line); border-radius: 999px; overflow: hidden; }
-    .bar i { display: block; height: 100%; border-radius: inherit; }
+    /* Skeleton (first load) */
+    .sk { background: var(--raised); border-radius: 8px; }
 
-    ul.plain { list-style: none; margin: 0; padding: 0; }
-    ul.plain li { padding: 8px 0; border-top: 1px solid var(--line); text-transform: capitalize; }
-    ul.plain li:first-child { border-top: 0; }
-    .tag { color: var(--muted); font-size: .8rem; text-transform: none; }
-
-    .moves { display: flex; flex-wrap: wrap; gap: 6px; }
-    .moves span {
-      padding: 4px 10px; border-radius: 8px; background: var(--bg);
-      font-size: .8rem; text-transform: capitalize;
+    /* Wide screens: specimen plate left, data right */
+    @media (min-width: 860px) {
+      .bar { padding: 16px 32px; }
+      main { max-width: 1104px; padding: 0 32px 64px; }
+      .entry { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+      .plate { margin: 0; border-radius: 16px; padding: 32px 24px 40px; position: sticky; top: 88px; }
+      .art { width: min(100%, 360px); }
+      .data { padding-top: 8px; }
+      .pager { grid-column: 1 / -1; }
     }
-    details summary { cursor: pointer; font-weight: 600; min-height: 32px; }
-    details[open] summary { margin-bottom: 12px; }
-
-    .sprites { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
-    .sprites img { width: 100%; image-rendering: pixelated; background: var(--bg); border-radius: 8px; }
-
-    audio { width: 100%; }
-    .status { text-align: center; color: var(--muted); padding: 40px 0; }
-    .error { color: var(--accent); }
   </style>
 </head>
 <body>
-  <main>
-    <form id="search" autocomplete="off">
-      <input id="q" type="search" inputmode="search" placeholder="Name or # (e.g. 723)" aria-label="Pokémon name or number" />
-      <button type="submit">Go</button>
-    </form>
-    <div class="nav">
-      <button id="prev" type="button">‹ Prev</button>
-      <button id="next" type="button">Next ›</button>
+  <div class="bar">
+    <div class="bar-inner">
+      <form class="search" id="search" role="search" autocomplete="off">
+        <input id="q" type="search" enterkeyhint="search" placeholder="Name or number" aria-label="Search by name or number" />
+        <button type="submit" aria-label="Search">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </button>
+      </form>
     </div>
-    <div id="app"><p class="status">Loading…</p></div>
+  </div>
+
+  <main>
+    <div id="app" class="entry">
+      <div class="plate"><div class="art"></div><div class="sk" style="width:180px;height:48px;margin:8px auto 0"></div></div>
+      <div class="data">
+        <div class="sk" style="height:56px"></div>
+        <div class="sk" style="height:200px;margin-top:40px"></div>
+      </div>
+    </div>
   </main>
 
   <script>
-    const API = "https://pokeapi.co/api/v2/pokemon/";
+    const API = "https://pokeapi.co/api/v2/";
     const app = document.getElementById("app");
     const q = document.getElementById("q");
     let currentId = null;
+    let request = 0;
+    let cry = null;
 
-    const TYPE_COLORS = {
-      normal:"#9fa19f", fire:"#e62829", water:"#2980ef", electric:"#d4a800", grass:"#3fa129",
-      ice:"#3dcef3", fighting:"#ff8000", poison:"#9141cb", ground:"#915121", flying:"#81b9ef",
-      psychic:"#ef4179", bug:"#91a119", rock:"#afa981", ghost:"#704170", dragon:"#5060e1",
-      dark:"#624d4e", steel:"#60a1b8", fairy:"#ef70ef"
+    // [OKLCH hue, chroma] per type: one lightness, so no type looks heavier than another
+    const TYPE = {
+      normal:[95,.04], fire:[38,.17], water:[250,.14], electric:[95,.16], grass:[140,.15], ice:[205,.1],
+      fighting:[45,.15], poison:[315,.14], ground:[70,.11], flying:[255,.09], psychic:[5,.16], bug:[120,.14],
+      rock:[85,.08], ghost:[300,.1], dragon:[275,.16], dark:[40,.04], steel:[220,.05], fairy:[345,.12]
     };
-    const STAT_LABELS = {
-      hp:"HP", attack:"Attack", defense:"Defense",
-      "special-attack":"Sp. Atk", "special-defense":"Sp. Def", speed:"Speed"
-    };
+    const STAT = { hp:"HP", attack:"Attack", defense:"Defense", "special-attack":"Sp. Atk", "special-defense":"Sp. Def", speed:"Speed" };
+    const SCALE = 200; // fixed scale so bars compare across Pokémon
 
     const tidy = s => s.replace(/-/g, " ");
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    const dot = t => { const [h, c] = TYPE[t] || [0, 0]; return `<i class="dot" style="background:oklch(0.65 ${c} ${h})"></i>`; };
+    const pad = n => "#" + String(n).padStart(4, "0");
 
-    async function load(idOrName) {
-      const key = String(idOrName).trim().toLowerCase();
+    async function load(key) {
+      key = String(key).trim().toLowerCase().replace(/^#/, "").replace(/\s+/g, "-");
       if (!key) return;
-      app.innerHTML = `<p class="status">Loading…</p>`;
+      const mine = ++request;
+      app.setAttribute("aria-busy", "true");
       try {
-        const res = await fetch(API + encodeURIComponent(key));
-        if (!res.ok) throw new Error(res.status === 404 ? `No Pokémon found for “${key}”.` : `Request failed (${res.status}).`);
+        const res = await fetch(API + "pokemon/" + encodeURIComponent(key));
+        if (!res.ok) throw new Error(res.status === 404 ? "notfound" : "Request failed (" + res.status + ").");
         const p = await res.json();
+        if (mine !== request) return;
         currentId = p.id;
         history.replaceState(null, "", "#" + p.id);
         render(p);
+        window.scrollTo({ top: 0 });
+        loadNeighbours(p.id, mine);
       } catch (err) {
-        app.innerHTML = `<p class="status error">${esc(err.message)}</p>`;
+        if (mine !== request) return;
+        app.innerHTML = err.message === "notfound"
+          ? `<div class="message"><b>No Pokémon called “${esc(key)}”</b>Check the spelling, or search by number.</div>`
+          : `<div class="message"><b>Couldn’t reach PokéAPI</b>${esc(err.message)} Check your connection and search again.</div>`;
       }
-      document.getElementById("prev").disabled = !currentId || currentId <= 1;
+      app.removeAttribute("aria-busy");
     }
 
     function render(p) {
+      const main = p.types[0]?.type.name;
+      const [h, c] = TYPE[main] || [0, 0];
+      document.documentElement.style.setProperty("--h", h);
+      document.documentElement.style.setProperty("--c", c);
+
       const art = p.sprites.other?.["official-artwork"]?.front_default || p.sprites.front_default;
-      const mainColor = TYPE_COLORS[p.types[0]?.type.name] || "var(--accent)";
       const total = p.stats.reduce((n, s) => n + s.base_stat, 0);
-
-      const sprites = [
-        ["Front", p.sprites.front_default], ["Back", p.sprites.back_default],
-        ["Shiny", p.sprites.front_shiny], ["Shiny back", p.sprites.back_shiny]
-      ].filter(([, src]) => src);
-
+      const sprites = [["Front", p.sprites.front_default], ["Back", p.sprites.back_default],
+                       ["Shiny", p.sprites.front_shiny], ["Shiny back", p.sprites.back_shiny]].filter(([, s]) => s);
       const moves = p.moves.map(m => m.move.name).sort();
+      if (cry) { cry.pause(); cry = null; }
 
       app.innerHTML = `
-        <section class="card hero">
-          ${art ? `<img src="${esc(art)}" alt="${esc(p.name)}" width="260" height="260" />` : ""}
-          <div class="num">#${String(p.id).padStart(4, "0")}</div>
-          <h1>${esc(tidy(p.name))}</h1>
-          <div class="types">
-            ${p.types.map(t => `<span class="type" style="background:${TYPE_COLORS[t.type.name] || "#777"}">${esc(t.type.name)}</span>`).join("")}
+        <div class="plate">
+          <div class="art">${art ? `<img src="${esc(art)}" alt="${esc(tidy(p.name))} official artwork" width="320" height="320" />` : ""}</div>
+          <div class="title">
+            <h1>${esc(tidy(p.name))}</h1>
+            ${p.cries?.latest ? `<button class="cry" type="button" aria-pressed="false" aria-label="Play ${esc(tidy(p.name))}’s cry">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+            </button>` : ""}
           </div>
-        </section>
+          <div class="num">${pad(p.id)}</div>
+          <div class="types">${p.types.map(t => `<span class="type">${dot(t.type.name)}${esc(t.type.name)}</span>`).join("")}</div>
+        </div>
 
-        <section class="card facts">
-          <div><b>${(p.height / 10).toFixed(1)} m</b><span>Height</span></div>
-          <div><b>${(p.weight / 10).toFixed(1)} kg</b><span>Weight</span></div>
-          <div><b>${p.base_experience ?? "—"}</b><span>Base XP</span></div>
-        </section>
+        <div class="data">
+          <section class="facts" aria-label="Size">
+            <div><b>${(p.height / 10).toFixed(1)} m</b><span>Height</span></div>
+            <div><b>${(p.weight / 10).toFixed(1)} kg</b><span>Weight</span></div>
+            <div><b>${p.base_experience ?? "—"}</b><span>Base XP</span></div>
+          </section>
 
-        <section class="card">
-          <h2>Base stats <span class="tag">· total ${total}</span></h2>
-          ${p.stats.map(s => `
-            <div class="stat">
-              <span class="label">${STAT_LABELS[s.stat.name] || esc(tidy(s.stat.name))}</span>
-              <span class="val">${s.base_stat}</span>
-              <span class="bar"><i style="width:${Math.min(100, s.base_stat / 255 * 100)}%;background:${mainColor}"></i></span>
-            </div>`).join("")}
-        </section>
+          <section aria-labelledby="stats-h">
+            <h2 id="stats-h">Base stats</h2>
+            <div class="total"><b>${total}</b><span>total</span></div>
+            ${p.stats.map(s => `
+              <div class="stat">
+                <span class="label">${STAT[s.stat.name] || esc(tidy(s.stat.name))}</span>
+                <span class="val">${s.base_stat}</span>
+                <span class="track"><i style="width:${Math.min(100, s.base_stat / SCALE * 100)}%"></i></span>
+              </div>`).join("")}
+            <div class="scale" aria-hidden="true"><span></span><span></span><span><span>0</span><span>100</span><span>${SCALE}</span></span></div>
+          </section>
 
-        <section class="card">
-          <h2>Abilities</h2>
-          <ul class="plain">
-            ${p.abilities.map(a => `<li>${esc(tidy(a.ability.name))} ${a.is_hidden ? `<span class="tag">(hidden)</span>` : ""}</li>`).join("")}
-          </ul>
-        </section>
+          <section aria-labelledby="ab-h">
+            <h2 id="ab-h">Abilities</h2>
+            <ul class="abilities">
+              ${p.abilities.map(a => `<li>${esc(tidy(a.ability.name))}${a.is_hidden ? `<small>hidden</small>` : ""}</li>`).join("")}
+            </ul>
+          </section>
 
-        ${p.cries?.latest ? `
-        <section class="card">
-          <h2>Cry</h2>
-          <audio controls preload="none" src="${esc(p.cries.latest)}"></audio>
-        </section>` : ""}
+          ${sprites.length ? `
+          <section aria-labelledby="sp-h">
+            <h2 id="sp-h">Sprites</h2>
+            <div class="sprites">
+              ${sprites.map(([label, src]) => `<figure><img src="${esc(src)}" alt="${label} sprite" loading="lazy" width="80" height="80" /><figcaption>${label}</figcaption></figure>`).join("")}
+            </div>
+          </section>` : ""}
 
-        ${sprites.length ? `
-        <section class="card">
-          <h2>Sprites</h2>
-          <div class="sprites">
-            ${sprites.map(([label, src]) => `<img src="${esc(src)}" alt="${label}" title="${label}" loading="lazy" />`).join("")}
-          </div>
-        </section>` : ""}
+          <section>
+            <details>
+              <summary>${moves.length} moves</summary>
+              <ul class="moves">${moves.map(m => `<li>${esc(tidy(m))}</li>`).join("")}</ul>
+            </details>
+          </section>
+        </div>
 
-        <section class="card">
-          <details>
-            <summary>Moves (${moves.length})</summary>
-            <div class="moves">${moves.map(m => `<span>${esc(tidy(m))}</span>`).join("")}</div>
-          </details>
-        </section>
+        <nav class="pager" aria-label="Neighbouring Pokémon">
+          <button type="button" id="prev" ${p.id <= 1 ? "disabled" : ""}>‹ <span>${pad(p.id - 1)}</span></button>
+          <button type="button" id="next">${""}<span>${pad(p.id + 1)}</span> ›</button>
+        </nav>
       `;
       document.title = `${tidy(p.name)} · Pokédex`;
+
+      const btn = app.querySelector(".cry");
+      if (btn) btn.addEventListener("click", () => {
+        if (!cry) {
+          cry = new Audio(p.cries.latest);
+          cry.addEventListener("ended", () => btn.setAttribute("aria-pressed", "false"));
+        }
+        cry.currentTime = 0;
+        cry.play();
+        btn.setAttribute("aria-pressed", "true");
+      });
+      app.querySelector("#prev").addEventListener("click", () => load(p.id - 1));
+      app.querySelector("#next").addEventListener("click", () => load(p.id + 1));
+    }
+
+    // Fill in neighbour names once the entry is showing
+    async function loadNeighbours(id, mine) {
+      try {
+        const offset = Math.max(0, id - 2);
+        const res = await fetch(`${API}pokemon?offset=${offset}&limit=${id > 1 ? 3 : 2}`);
+        const list = (await res.json()).results;
+        if (mine !== request) return;
+        const prev = id > 1 ? list[0] : null;
+        const next = list[id > 1 ? 2 : 1];
+        if (prev) app.querySelector("#prev").innerHTML = `‹ ${esc(tidy(prev.name))} <span>${pad(id - 1)}</span>`;
+        if (next) app.querySelector("#next").innerHTML = `<span>${pad(id + 1)}</span> ${esc(tidy(next.name))} ›`;
+        else app.querySelector("#next").disabled = true;
+      } catch { /* numbers alone still work */ }
     }
 
     document.getElementById("search").addEventListener("submit", e => {
@@ -259,8 +380,6 @@
       load(q.value);
       q.blur();
     });
-    document.getElementById("prev").addEventListener("click", () => currentId > 1 && load(currentId - 1));
-    document.getElementById("next").addEventListener("click", () => load((currentId || 0) + 1));
 
     load(location.hash.slice(1) || 723);
   </script>
